@@ -1,0 +1,1 @@
+{"name": "LumenPost 邮局", "short_name": "邮局", "start_url": "/portal/", "scope": "/portal/", "display": "standalone", "background_color": "#f5f5f4", "theme_color": "#be123c", "icons": [{"src": "/portal/icon.png", "sizes": "512x512", "type": "image/png"}]}
