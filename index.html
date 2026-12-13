@@ -1,0 +1,41 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>创建邮箱</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#f5f5f4;color:#1c1917}.card{max-width:420px;margin:40px auto;background:#fff;border-radius:16px;padding:24px;box-shadow:0 4px 24px #0001}h1{font-size:22px}label{display:block;margin:16px 0 6px;font-size:14px}input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #d6d3d1;border-radius:10px;font-size:16px}button{width:100%;margin-top:20px;padding:13px;border:0;border-radius:10px;background:#be123c;color:#fff;font-size:16px}#msg{margin-top:16px;white-space:pre-wrap;word-break:break-all;font-size:14px;line-height:1.6}a{color:#be123c}</style></head>
+<body><div class="card"><h1>创建邮箱</h1>
+<label>管理密码</label><input id="admin" type="password" autocomplete="current-password">
+<label>邮箱名字（英文小写）</label><input id="name" placeholder="例如 hello">
+<label>邮箱密码（留空自动生成）</label><input id="pass" type="text">
+<button id="btn">创建邮箱</button>
+<div id="msg"></div>
+<p><a href="/webmail/">打开网页邮箱收发信</a></p></div>
+<script>
+const $=id=>document.getElementById(id);
+async function jmap(auth,calls){
+ const r=await fetch('/jmap/',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Basic '+auth},body:JSON.stringify({using:['urn:ietf:params:jmap:core','urn:stalwart:jmap'],methodCalls:calls})});
+ if(r.status===401)throw new Error('管理密码不对');
+ if(!r.ok)throw new Error('服务器错误 '+r.status);
+ return r.json();
+}
+$('btn').onclick=async()=>{
+ const name=$('name').value.trim().toLowerCase();
+ if(!/^[a-z0-9][a-z0-9._-]{0,31}$/.test(name)){$('msg').textContent='名字只能用英文小写、数字、点、横线';return;}
+ let pass=$('pass').value.trim();
+ if(!pass){const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';pass=Array.from(crypto.getRandomValues(new Uint8Array(14)),b=>c[b%c.length]).join('');}
+ $('btn').disabled=true;$('msg').textContent='创建中…';
+ try{
+  const auth=btoa('admin@lumenpost.eu.cc:'+$('admin').value);
+  const d=await jmap(auth,[['x:Domain/query',{},'0'],['x:Domain/get',{ids:null},'1']]);
+  let domainId=null;
+  for(const [m,a] of d.methodResponses){if(m==='x:Domain/get'){for(const it of a.list||[]){if(it.name==='lumenpost.eu.cc')domainId=it.id;}}}
+  if(!domainId)throw new Error('找不到域名');
+  const r=await jmap(auth,[['x:Account/set',{create:{a1:{'@type':'User',name:name,domainId:domainId,description:name,credentials:{'0':{'@type':'Password',secret:pass}},roles:{'@type':'User'},permissions:{'@type':'Inherit'},encryptionAtRest:{'@type':'Disabled'}}}},'0']]);
+  const a=r.methodResponses[0][1];
+  if(a.created&&a.created.a1){
+   $('msg').textContent='创建成功！\n邮箱：'+name+'@lumenpost.eu.cc\n密码：'+pass+'\n\n点下面“打开网页邮箱”登录收发信。';
+  }else{
+   const e=a.notCreated&&a.notCreated.a1;
+   $('msg').textContent='创建失败：'+(e?(e.type+' '+(e.description||'')):'未知错误')+'（名字可能已被占用）';
+  }
+ }catch(e){$('msg').textContent='失败：'+e.message;}
+ $('btn').disabled=false;
+};
+</script></body></html>
